@@ -1,0 +1,136 @@
+#include <LiquidCrystal_I2C.h> 
+#include <Wire.h>
+#include "dht.h"
+#include <SD.h>
+#include <SPI.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+
+dht DHT;
+File myFile;
+int pinCS = 4;// this pin is used for SD card file making
+
+void setup()
+{
+  lcd.init();  //lcd initialization
+  lcd.backlight();
+  lcd.setCursor(0,0);
+  lcd.print("Hi! Parents :)");
+
+  pinMode(8, OUTPUT);     //Motor1 High Pin
+  pinMode(7, OUTPUT);     //Motor1 and Motor2 joint Low Pin
+  pinMode(3, OUTPUT);     //Motor2 High Pin
+  pinMode(2, OUTPUT);     //Buzzer Pin
+  pinMode(A0, INPUT);     //Sound Sensor Pin
+  pinMode(A2, INPUT);     //Moisture Sensor Pin
+  pinMode(A1, INPUT);     //DHT Pin
+  Serial.begin(9600);
+  pinMode(pinCS,OUTPUT);  //Pin for trandfering SD card files 
+
+  if (SD.begin())         // SD card initialization
+  {
+  Serial.println("SD card is ready to be used");
+  }
+  else{
+  Serial.println("SD card failed to use");
+  return;
+  }
+  
+  delay(1000);  // let the system boot properly
+  lcd.clear();  
+}
+
+void loop()
+{
+  int sound_level = analogRead(A0);
+  DHT.read11(A1);
+  int pee_level=analogRead(A2);
+
+  // Code for Cradle Swing
+  if(sound_level > 892)
+  {
+  Serial.println("Cradle Activated");
+  lcd.setCursor(0,0);
+  lcd.print("Baby is Weeping");
+  lcd.setCursor(0,1);
+  lcd.print("Cradle Activated");
+  digitalWrite(8, HIGH); 
+  digitalWrite(7, LOW);
+  delay(10000);
+  lcd.clear();
+  }
+  else{
+  digitalWrite(8, LOW); 
+  digitalWrite(7, LOW);
+  }
+
+  //Code for Fan
+  if(DHT.temperature > 28)
+  {
+  Serial.print("Fan Activated");
+  lcd.setCursor(0,0);
+  lcd.print("Temperature High");
+  lcd.setCursor(0,0);
+  lcd.print("Fan Activated");
+  digitalWrite(2, HIGH);
+  digitalWrite(7, LOW);
+  delay(10000);
+  lcd.clear();
+  }
+  else{
+  digitalWrite(2, LOW); 
+  digitalWrite(7, LOW);
+  }
+
+  //Code for Moisture Sensor
+  if(pee_level < 900)
+  {
+  analogWrite(3, 200);
+  Serial.println("Baby has Peed");
+  lcd.setCursor(0,0);
+  lcd.print("Baby has Peed");
+  delay(5000);
+  lcd.clear();
+  }
+  else{ 
+  analogWrite(3, 0);
+  Serial.println("Baby is Happy");
+  }
+//Showing Temperature and Humidity on LCD
+  lcd.setCursor(0,0);
+  lcd.print("T: ");
+  lcd.print(DHT.temperature);
+  lcd.print(" H: ");
+  lcd.print(DHT.humidity);
+  
+//Showing Data on Serial Monitor
+  Serial.print("Sound level: ");
+  Serial.println(sound_level);
+  Serial.print("Temperature: ");
+  Serial.println(DHT.temperature);
+  Serial.print("Humidity: ");
+  Serial.println(DHT.humidity);
+  Serial.print("Pee level: ");
+  Serial.println(pee_level);
+  Serial.println("-----------------------------");
+  delay(1000),
+  lcd.clear();
+
+  //Code for writing data to SD card
+  myFile = SD.open("DATA.CSV",FILE_WRITE);
+  if (myFile)
+  {
+  Serial.println("Writing to DATA.CSV...");
+  myFile.println("Temperature");
+  myFile.println(DHT.temperature);
+  myFile.println("Humidity,");
+  myFile.println(DHT.humidity);
+  myFile.println("pee level,");
+  myFile.println(pee_level);
+  myFile.close();
+  }
+  else{
+  Serial.println("failed to open DATA.CSV");
+  }
+  delay(1000);
+}
